@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.2](https://github.com/AvdienkoSergey/modelpact-orchestrator/compare/v1.3.1...v1.3.2) (2026-12-06)
+
+
+### Build System
+
+* **deps-dev:** bump cross-spawn from 7.0.6 to 7.1.2 ([#19](https://github.com/AvdienkoSergey/modelpact-orchestrator/issues/19)) ([6d02a74](https://github.com/AvdienkoSergey/modelpact-orchestrator/commit/6d02a747558ac814c126c14f10618b8e5c4f72d3))
+* **deps:** bump the dev-dependencies group across 1 directory with 8 updates ([#18](https://github.com/AvdienkoSergey/modelpact-orchestrator/issues/18)) ([131101d](https://github.com/AvdienkoSergey/modelpact-orchestrator/commit/131101dc77b2c0073d62f57a65c5662437c7bc90))
+
 ## [1.3.1](https://github.com/AvdienkoSergey/modelpact-orchestrator/compare/v1.3.0...v1.3.1) (2026-09-14)
 
 
