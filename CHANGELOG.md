@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.4](https://github.com/AvdienkoSergey/modelpact-orchestrator/compare/v1.3.3...v1.3.4) (2026-12-22)
+
+
+### Build System
+
+* **deps:** bump the dev-dependencies group with 7 updates ([8fe0ea2](https://github.com/AvdienkoSergey/modelpact-orchestrator/commit/8fe0ea2a9cf90c5f1bcefe5493f41ace015487d5))
+* **deps:** bump the dev-dependencies group with 7 updates ([8ae1416](https://github.com/AvdienkoSergey/modelpact-orchestrator/commit/8ae1416e66efeb4cdd91063e8d4d3be79e03a556))
+
 ## [1.3.3](https://github.com/AvdienkoSergey/modelpact-orchestrator/compare/v1.3.2...v1.3.3) (2026-12-14)
 
 
