@@ -280,6 +280,8 @@ describe("claude-cli mapping", () => {
     // A model behind a contract, not an agent in a repo.
     expect(args).toContain("--tools");
     expect(args[args.indexOf("--tools") + 1]).toBe("");
+    // Nor the person's own MCP servers, which --tools "" does not switch off.
+    expect(args).toContain("--strict-mcp-config");
     expect(args).not.toContain("--json-schema");
     expect(args[args.indexOf("--max-turns") + 1]).toBe("1");
     expect(args).toContain("--no-session-persistence");

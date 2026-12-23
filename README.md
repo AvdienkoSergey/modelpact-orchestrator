@@ -177,6 +177,10 @@ the docs:
   Capped at 1 that ends as `error_max_turns` with `result: null` — the one
   failure that arrived with no words, until the detail learned to carry the
   subtype. Nothing can loop on the extra turns, since that tool is the only one;
+- `--tools ""` empties only the built-in list: MCP servers configured for the
+  person's own `claude` still went out with every request, their descriptions
+  paid for and their tools callable. `--strict-mcp-config` keeps them out;
+  measured on 2.1.357, where one server's 3 kB description left the request;
 - SIGTERM is exit 143, and by then the lifecycle has already errored the stream
   as `aborted`, so it is not reported twice;
 - stateless per turn on purpose — rendered history instead of `--resume`, or a

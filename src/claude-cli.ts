@@ -283,6 +283,10 @@ class ClaudeCliConnection implements ModelConnection {
       // No tools: this is a model behind a contract, not an agent in a repo.
       "--tools",
       "",
+      // `--tools ""` empties the built-in list only: the person's own MCP
+      // servers (mail, a drive) still go out with every request, paid for and
+      // callable. Measured on 2.1.357; this flag leaves none of them.
+      "--strict-mcp-config",
       "--system-prompt",
       system,
     ];
