@@ -37,8 +37,8 @@ interface ScriptOptions {
   readonly delayMs?: number;
   /** What the `StructuredOutput` block carries when the call has a schema. */
   readonly structured?: Record<string, unknown>;
-  /** Where the object is printed under a schema: streamed as the block, on the result line only, or nowhere. */
-  readonly structuredDelivery?: "stream" | "result" | "none";
+  /** Where the object is printed under a schema: streamed as the block, on the result line only, cut off and streamed again, or nowhere. */
+  readonly structuredDelivery?: "stream" | "result" | "restarted" | "none";
 }
 
 const streamEvent = (event: unknown): string =>
@@ -95,24 +95,30 @@ const makeStructuredLines = (options: ScriptOptions): string[] => {
   const json = JSON.stringify(object);
   const delivery = options.structuredDelivery ?? "stream";
   const half = Math.ceil(json.length / 2);
-  const blockLines =
-    delivery !== "stream"
-      ? []
-      : [
-          streamEvent({
-            type: "content_block_start",
-            index: 1,
-            content_block: { type: "tool_use", name: "StructuredOutput" },
-          }),
-          ...["", json.slice(0, half), json.slice(half)].map((partial_json) =>
-            streamEvent({
-              type: "content_block_delta",
-              index: 1,
-              delta: { type: "input_json_delta", partial_json },
-            }),
-          ),
-          streamEvent({ type: "content_block_stop", index: 1 }),
-        ];
+  const makeBlock = (pieces: readonly string[]): string[] => [
+    streamEvent({
+      type: "content_block_start",
+      index: 1,
+      content_block: { type: "tool_use", name: "StructuredOutput" },
+    }),
+    ...pieces.map((partial_json) =>
+      streamEvent({
+        type: "content_block_delta",
+        index: 1,
+        delta: { type: "input_json_delta", partial_json },
+      }),
+    ),
+    streamEvent({ type: "content_block_stop", index: 1 }),
+  ];
+  const wholeBlock = makeBlock(["", json.slice(0, half), json.slice(half)]);
+  const blockLines = {
+    stream: wholeBlock,
+    restarted: [...makeBlock(["", json.slice(0, half)]), ...wholeBlock],
+    result: [],
+    none: [],
+  }[delivery];
+  // With no object on this line the pieces are all there is to read.
+  const hasObjectAtEnd = delivery === "stream" || delivery === "result";
   return [
     toNdjsonLine({
       type: "system",
@@ -137,9 +143,9 @@ const makeStructuredLines = (options: ScriptOptions): string[] => {
       type: "result",
       subtype: "success",
       is_error: false,
-      ...(delivery === "none"
-        ? { result: "Ok." }
-        : { result: json, structured_output: object }),
+      ...(hasObjectAtEnd
+        ? { result: json, structured_output: object }
+        : { result: "Ok." }),
       usage: { ...USAGE, output_tokens: options.outputTokens ?? 3 },
     }),
   ];
@@ -321,6 +327,27 @@ describe("claude-cli mapping", () => {
     expect(answerResult.ok).toBe(true);
     if (answerResult.ok)
       expect(JSON.parse(answerResult.value)).toEqual({ city: "Paris" });
+    session.close();
+  });
+
+  test("a schema turn cut off midway and started over answers with the whole attempt only", async () => {
+    const session = await mustOpenSession(
+      makeStubbedProvider({ structuredDelivery: "restarted" }),
+    );
+    const answerResult = await session.prompt("Name it.", {
+      schema: CONTRACT_SCHEMA,
+    });
+    expect(answerResult.ok).toBe(true);
+    if (answerResult.ok)
+      expect(JSON.parse(answerResult.value)).toEqual({ city: "Paris" });
+    session.close();
+  });
+
+  test("a NUL in the prompt does not reach the arguments", async () => {
+    const { spawn, recorded } = makeSpawner();
+    const session = await mustOpenSession(makeClaudeCliProvider({ spawn }));
+    await session.prompt("5\0V");
+    expect(recorded.calls.at(-1)).toContain("5 V");
     session.close();
   });
 

@@ -164,10 +164,11 @@ gives, green on the same conformance suite. Shapes read off 2.1.138, not off
 the docs:
 
 - a schema goes out as `--json-schema`, and the answer comes back not as text
-  but as a call to the CLI's own `StructuredOutput` tool, streamed as
-  `input_json_delta` pieces of one `tool_use` block; the reader switches to
-  that block and drops the text beside it, which is the model's remark about
-  the answer and not the answer. On 2.1.138 the flag failed with `is_error`
+  but as a call to the CLI's own `StructuredOutput` tool; the text beside it
+  is the model's remark about the answer and is dropped. The object is handed
+  over whole, off the `result` line: when the connection breaks midway the CLI
+  starts the call again, and its streamed pieces would be two attempts glued
+  together. On 2.1.138 the flag failed with `is_error`
   under `--tools ""`, because the empty list switched that tool off with the
   rest, and a schema was refused up front; 2.1.236 keeps it on, measured, and
   a turn that ends without the block is a failure rather than prose;
