@@ -141,8 +141,7 @@ const parseJson = (text: string): unknown => {
 
 /**
  * The `result` line under a schema carries the object whole as well:
- * `structured_output` as a value, `result` as its JSON text. Read when no piece
- * of it came through the stream.
+ * `structured_output` as a value, `result` as its JSON text.
  */
 const readStructuredResult = (line: Record<string, unknown>): string | null => {
   const wholeObject = asRecord(line.structured_output);
@@ -283,6 +282,10 @@ class ClaudeCliConnection implements ModelConnection {
       // No tools: this is a model behind a contract, not an agent in a repo.
       "--tools",
       "",
+      // `--tools ""` empties the built-in list only: the person's own MCP
+      // servers (mail, a drive) still go out with every request, paid for and
+      // callable. Measured on 2.1.357; this flag leaves none of them.
+      "--strict-mcp-config",
       "--system-prompt",
       system,
     ];
@@ -297,7 +300,9 @@ class ClaudeCliConnection implements ModelConnection {
     // input rather than as text — the reader below knows.
     if (request.schema !== undefined)
       args.push("--json-schema", JSON.stringify(request.schema));
-    return args;
+    // An argument with a NUL in it does not start a process at all, and text
+    // pulled out of a PDF has them where a glyph had no character.
+    return args.map((arg) => arg.replaceAll("\0", " "));
   }
 
   /**
@@ -307,11 +312,18 @@ class ClaudeCliConnection implements ModelConnection {
    *
    * Under a schema the answer is not the text. The CLI delivers structured
    * output as a call to its own `StructuredOutput` tool, streamed as the
-   * `input_json_delta` pieces of one `tool_use` block, and a text block beside
+   * `input_json_delta` pieces of a `tool_use` block, and a text block beside
    * it is the model's remark about the answer ("Ok.") rather than the answer.
-   * Measured on 2.1.236. So in that mode the text is dropped, the pieces of
-   * that one block are the stream, and a turn that ends without the block is
-   * a failure — never prose handed to a caller that is about to parse it.
+   * Measured on 2.1.236. So in that mode the text is dropped, and a turn that
+   * ends without the object is a failure — never prose handed to a caller that
+   * is about to parse it.
+   *
+   * There can be more than one such block. When the connection breaks midway
+   * (a laptop that went to sleep), the CLI asks the model again and the block
+   * starts over; passing the pieces on as they come would glue the broken
+   * attempt to the whole one. So they are held until the `result` line, which
+   * carries the object the CLI accepted, and the pieces of the last block are
+   * the answer only when that line does not.
    */
   #toDeltaStream(
     child: Spawned,
@@ -335,41 +347,41 @@ class ClaudeCliConnection implements ModelConnection {
     signal.addEventListener("abort", stopChild, { once: true });
 
     let structuredIndex: number | null = null;
+    let structuredPieces = "";
     let hasStructuredOutput = false;
 
-    const readStructuredDelta = (
-      event: Record<string, unknown>,
-    ): string | null => {
+    const holdStructuredDelta = (event: Record<string, unknown>): void => {
       if (event.type === "content_block_start") {
         const block = asRecord(event.content_block);
         if (
           block?.type === "tool_use" &&
           block.name === STRUCTURED_OUTPUT_TOOL &&
           typeof event.index === "number"
-        )
+        ) {
           structuredIndex = event.index;
-        return null;
+          structuredPieces = "";
+        }
+        return;
       }
       if (
         event.type !== "content_block_delta" ||
         event.index !== structuredIndex
       )
-        return null;
+        return;
       const delta = asRecord(event.delta);
       const piece =
         delta?.type === "input_json_delta" ? delta.partial_json : null;
-      // The first piece on the wire is empty, and an empty enqueue is a pull
-      // that made no progress.
-      if (typeof piece !== "string" || piece === "") return null;
-      hasStructuredOutput = true;
-      return piece;
+      if (typeof piece === "string") structuredPieces += piece;
     };
 
     const readDelta = (line: Record<string, unknown>): string | null => {
       if (line.type !== "stream_event") return null;
       const event = asRecord(line.event);
       if (event === null) return null;
-      if (isStructured) return readStructuredDelta(event);
+      if (isStructured) {
+        holdStructuredDelta(event);
+        return null;
+      }
       if (event.type !== "content_block_delta") return null;
       const delta = asRecord(event.delta);
       return delta?.type === "text_delta" && typeof delta.text === "string"
@@ -412,15 +424,12 @@ class ClaudeCliConnection implements ModelConnection {
           if (line === null) continue;
           if (line.type === "result") {
             this.#finishTurn(line);
-            // A CLI that prints the block without partial messages still puts
-            // the whole object on this line.
-            const wholeObject =
-              isStructured && !hasStructuredOutput
-                ? readStructuredResult(line)
-                : null;
-            if (wholeObject !== null) {
+            const answer = isStructured
+              ? (readStructuredResult(line) ?? structuredPieces)
+              : "";
+            if (answer !== "") {
               hasStructuredOutput = true;
-              controller.enqueue(wholeObject);
+              controller.enqueue(answer);
               return;
             }
           }

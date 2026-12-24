@@ -164,10 +164,11 @@ gives, green on the same conformance suite. Shapes read off 2.1.138, not off
 the docs:
 
 - a schema goes out as `--json-schema`, and the answer comes back not as text
-  but as a call to the CLI's own `StructuredOutput` tool, streamed as
-  `input_json_delta` pieces of one `tool_use` block; the reader switches to
-  that block and drops the text beside it, which is the model's remark about
-  the answer and not the answer. On 2.1.138 the flag failed with `is_error`
+  but as a call to the CLI's own `StructuredOutput` tool; the text beside it
+  is the model's remark about the answer and is dropped. The object is handed
+  over whole, off the `result` line: when the connection breaks midway the CLI
+  starts the call again, and its streamed pieces would be two attempts glued
+  together. On 2.1.138 the flag failed with `is_error`
   under `--tools ""`, because the empty list switched that tool off with the
   rest, and a schema was refused up front; 2.1.236 keeps it on, measured, and
   a turn that ends without the block is a failure rather than prose;
@@ -177,6 +178,10 @@ the docs:
   Capped at 1 that ends as `error_max_turns` with `result: null` — the one
   failure that arrived with no words, until the detail learned to carry the
   subtype. Nothing can loop on the extra turns, since that tool is the only one;
+- `--tools ""` empties only the built-in list: MCP servers configured for the
+  person's own `claude` still went out with every request, their descriptions
+  paid for and their tools callable. `--strict-mcp-config` keeps them out;
+  measured on 2.1.357, where one server's 3 kB description left the request;
 - SIGTERM is exit 143, and by then the lifecycle has already errored the stream
   as `aborted`, so it is not reported twice;
 - stateless per turn on purpose — rendered history instead of `--resume`, or a
