@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.5](https://github.com/AvdienkoSergey/modelpact-orchestrator/compare/v1.3.4...v1.3.5) (2026-12-24)
+
+
+### Bug Fixes
+
+* a clean request and a whole structured answer from the claude transport ([016a689](https://github.com/AvdienkoSergey/modelpact-orchestrator/commit/016a6890f3e09a821216ab9051e9e73609c40dec))
+* a structured answer cut off midway is not glued to its second attempt ([2aabc25](https://github.com/AvdienkoSergey/modelpact-orchestrator/commit/2aabc25c5543619d978dfc613349d6e15f11c9f4))
+* keep the person's own MCP servers out of the claude transport ([39dfb48](https://github.com/AvdienkoSergey/modelpact-orchestrator/commit/39dfb48c968fd280601ff96f3116119fc47acdbd))
+
 ## [1.3.4](https://github.com/AvdienkoSergey/modelpact-orchestrator/compare/v1.3.3...v1.3.4) (2026-12-22)
 
 
